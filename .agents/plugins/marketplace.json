@@ -1,0 +1,20 @@
+{
+  "name": "yan-history-local",
+  "interface": {
+    "displayName": "本机会话共享"
+  },
+  "plugins": [
+    {
+      "name": "local-history-share",
+      "source": {
+        "source": "local",
+        "path": "./plugins/local-history-share"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

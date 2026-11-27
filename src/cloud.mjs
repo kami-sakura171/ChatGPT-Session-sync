@@ -1,0 +1,15 @@
+import fs from 'node:fs';import path from 'node:path';import {createHash,randomUUID} from 'node:crypto';
+export async function downloadCloud(engine,{fetchImpl=fetch}={}){
+ const identity=engine.identity();if(!identity)throw Error('请先登录 ChatGPT 账号');
+ const login=JSON.parse(fs.readFileSync(path.join(engine.home,'auth.json'),'utf8')),tokens=login.tokens;if(!tokens?.access_token)throw Error('当前登录没有可用的网页访问凭据');
+ const fingerprint=createHash('sha256').update(identity.account).digest('hex').slice(0,20),root=path.join(engine.data,'cloud',fingerprint),dir=path.join(root,'conversations');fs.mkdirSync(dir,{recursive:true});
+ const stable=()=>{const now=engine.identity();if(!now||now.account!==identity.account||now.user!==identity.user)throw Error('下载期间账号发生变化，请用目标账号重新下载');};
+ const get=async route=>{stable();const headers={Authorization:'Bearer '+tokens.access_token,Accept:'application/json','User-Agent':'ChatGPTLocalHistoryShare/1.1'};headers['ChatGPT-Account-Id']=identity.account;
+ const response=await fetchImpl('https://chatgpt.com/backend-api/'+route,{headers,redirect:'error',signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('网页接口返回 HTTP '+response.status);if(!response.headers.get('content-type')?.includes('application/json'))throw Error('网页接口未返回会话数据');const data=await response.json();stable();return data;};
+ const items=new Map();let offset=0,total=null;
+ for(let page=0;page<10000;page++){const batch=await get('conversations?offset='+offset+'&limit=100&order=updated');if(!Array.isArray(batch.items))throw Error('网页会话列表格式已变化');if(Number.isInteger(batch.total))total=batch.total;const before=items.size;for(const item of batch.items){const id=item.id||item.conversation_id;if(typeof id==='string'&&/^[a-zA-Z0-9-]{1,128}$/.test(id))items.set(id,item);else throw Error('网页返回了无效的会话标识');}offset+=batch.items.length;if(batch.items.length===0||(total!==null&&offset>=total))break;if(items.size===before)throw Error('分页未前进，已停止下载');if(page===9999)throw Error('会话数量超出单次下载上限');}
+ let downloaded=0;const failed=[],downloadedIds=[];
+ for(const [id,item]of items){try{const conversation=await get('conversation/'+encodeURIComponent(id));if(!conversation||typeof conversation.mapping!=='object'||conversation.mapping===null)throw Error('会话详情缺少消息结构');stable();engine.save(path.join(dir,id+'.json'),{format:'chatgpt-cloud-conversation-v1',downloadedAt:new Date().toISOString(),summary:item,conversation});downloaded++;downloadedIds.push(id);}catch(error){stable();failed.push({id,error:typeof error?.message==='string'?error.message:'下载失败'});}}
+ stable();const manifest={format:'chatgpt-cloud-backup-v1',accountFingerprint:fingerprint,downloadedAt:new Date().toISOString(),listed:items.size,downloaded,downloadedIds,failed,attachments:'references-only',nativeListImported:false};engine.save(path.join(root,'manifest.json'),manifest);
+ return{listed:items.size,downloaded,failed:failed.length,directory:root,manifest:path.join(root,'manifest.json'),attachments:'references-only',nativeListImported:false};
+}

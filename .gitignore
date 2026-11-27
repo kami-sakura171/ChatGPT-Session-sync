@@ -1,0 +1,16 @@
+node_modules/
+src/ui-resource.mjs
+*.log
+.env
+.env.*
+auth.json
+*.sqlite
+*.sqlite-*
+*.jsonl
+*.jsonl.zst
+cloud/
+backups/
+ownership.json
+control.json
+web-sync.lock
+*-verification.json

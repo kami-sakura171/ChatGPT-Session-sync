@@ -1,0 +1,22 @@
+{
+  "name": "local-history-share",
+  "version": "1.2.2",
+  "description": "将本机智能体会话的归属同步到当前登录账号，让本机历史继续出现在原有会话列表。",
+  "author": {
+    "name": "Local"
+  },
+  "requires_local_executor": true,
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "本机会话共享",
+    "shortDescription": "切换账号后继续使用本机历史",
+    "longDescription": "自动共享本机会话归属，将当前账号网页会话转换为本机智能体会话；保留备份并自动去重。",
+    "developerName": "本地开发",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write",
+      "Interactive"
+    ]
+  }
+}

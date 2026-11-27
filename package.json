@@ -1,0 +1,22 @@
+{
+  "name": "chatgpt-session-sync",
+  "version": "1.2.2",
+  "private": true,
+  "type": "module",
+  "description": "Windows native local plugin for ChatGPT session ownership sharing and web-to-local agent history import.",
+  "engines": {
+    "node": ">=24.13.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --no-warnings tests/test-engine.mjs && node --no-warnings tests/test-cloud.mjs && node tests/test-ui-navigation.mjs && node --no-warnings tests/test-mcp.mjs",
+    "test:integration": "node --no-warnings tests/test-importer.mjs && node --no-warnings tests/test-sync.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/ext-apps": "1.7.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

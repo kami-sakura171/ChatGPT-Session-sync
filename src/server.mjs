@@ -1,0 +1,16 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
+import {registerAppResource,registerAppTool,RESOURCE_MIME_TYPE} from '@modelcontextprotocol/ext-apps/server';
+import {CloudSync} from './sync.mjs';
+import {HistoryShare} from './engine.mjs';
+import {UI} from './ui-resource.mjs';
+const engine=new HistoryShare(),server=new McpServer({name:'local-history-share',version:'1.2.2'}),uri='ui://local-history-share/settings';
+const syncer=new CloudSync(engine);
+const result=s=>({content:[{type:'text',text:s.enabled?'本机会话共享已启用':'本机会话共享已暂停'}],structuredContent:{status:{...s,webAuto:syncer.autoEnabled()}}});
+registerAppResource(server,'local-history-settings',uri,{},async()=>({contents:[{uri,mimeType:RESOURCE_MIME_TYPE,text:UI,_meta:{'openai/ui':{preferredDisplayMode:'fullscreen',availableDisplayModes:['fullscreen','inline']}}}]}));
+const read={readOnlyHint:true,destructiveHint:false,openWorldHint:false},write={readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false};
+registerAppTool(server,'history.status',{title:'本机会话共享',description:'查看本机会话自动共享状态。会话仍显示在客户端原有列表。',inputSchema:{},annotations:read,_meta:{ui:{resourceUri:uri,visibility:['app']},'openai/ui':{entrypoints:[{type:'global'}]}}},async()=>result(engine.status()));
+for(const [name,title,fn]of [['history.enable','开启并立即同步',()=>engine.setEnabled(true)],['history.pause','暂停自动同步',()=>engine.setEnabled(false)],['history.restore','暂停并恢复原归属',()=>engine.restore()]])registerAppTool(server,name,{title,inputSchema:{},annotations:write,_meta:{ui:{visibility:['app']}}},async()=>result(await fn()));
+registerAppTool(server,'history.sync_web',{title:'同步网页会话到本机列表',description:'后台拉取当前账号网页会话，自动转换、核验并加入客户端原有本机会话列表；重复同步自动去重。',inputSchema:{},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true},_meta:{ui:{visibility:['app']}}},async()=>{syncer.requestSync();return result(engine.status());});
+for(const [name,title,enabled]of [['history.web_auto_on','开启网页自动同步',true],['history.web_auto_off','关闭网页自动同步',false]])registerAppTool(server,name,{title,inputSchema:{},annotations:write,_meta:{ui:{visibility:['app']}}},async()=>{syncer.setAuto(enabled);return result(engine.status());});
+server.server.onclose=()=>{engine.close();syncer.close();};await server.connect(new StdioServerTransport());engine.start();syncer.start();
